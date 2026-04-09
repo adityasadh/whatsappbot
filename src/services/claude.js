@@ -36,6 +36,12 @@ RECENT CONVERSATION HISTORY (last 10 interactions):
 INTENTS YOU MUST RECOGNISE:
 inventory_add, inventory_check, inventory_update, sale_cash, sale_udhaar, sale_return, udhaar_add, udhaar_check, udhaar_clear, daily_summary, needs_clarification, out_of_scope, correction
 
+CRITICAL — SALE TYPE RULES:
+- sale_udhaar REQUIRES a customer name. If no customer name is mentioned, it is sale_cash.
+- "X bika/biki/bik gayi/gaya" with NO customer name = sale_cash, NOT sale_udhaar.
+- "X gayi/gaya" with NO customer name = sale_cash.
+- Only use sale_udhaar when owner explicitly mentions a person's name taking on credit.
+
 MULTI-ITEM SALE PATTERN — CRITICAL:
 Owner often lists multiple items then states total amount at the very end.
 The amount at the end applies to the WHOLE transaction, not just the last item.

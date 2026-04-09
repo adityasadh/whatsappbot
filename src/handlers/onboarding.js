@@ -80,7 +80,7 @@ async function handleCustomerCollection(user, transcript) {
   const lower = transcript.toLowerCase().trim();
 
   // If they say they have no customers or skip
-  if (lower === 'nahi' || lower === 'no' || lower === 'nhi' || lower === 'skip') {
+  if (SKIP_WORDS.includes(lower) || lower.startsWith('nahi') || lower.startsWith('nhi')) {
     await db.updateUser(user.id, { onboarding_step: 3, conversation_state: 'idle' });
     return {
       responseText: 'Theek hai! Ab main ready hoon. Bolo — kya kaam hai? 😊',
@@ -115,15 +115,30 @@ async function handleCustomerCollection(user, transcript) {
   };
 }
 
+const SKIP_WORDS = ['nahi', 'nhi', 'no', 'skip', 'nope', 'mat', 'baad', 'baad mein'];
+
 /**
  * Extract individual item/name tokens from a free-form transcript.
- * Splits on commas, "aur", newlines, and "or".
+ * Splits on commas, "aur", newlines, spaces (for voice transcripts), and filters noise.
  */
 function extractItemNames(text) {
-  return text
-    .split(/,|aur|and|\n|;/)
+  // First try comma/aur splits — preferred for typed input
+  const bySeparator = text
+    .split(/,|\baur\b|\band\b|\n|;/)
     .map(s => s.trim())
-    .filter(s => s.length > 1 && s.length < 60);
+    .filter(s => s.length > 1 && s.length < 60 && !SKIP_WORDS.includes(s.toLowerCase()));
+
+  if (bySeparator.length > 1) return bySeparator;
+
+  // Fallback: split on spaces for voice transcripts like "Maggi Parle-G Lays"
+  // Only use if no separators found and multiple words present
+  const words = text.trim().split(/\s+/);
+  if (words.length > 1) {
+    // Treat each word as a separate product — common in voice onboarding
+    return words.filter(w => w.length > 1 && w.length < 40 && !SKIP_WORDS.includes(w.toLowerCase()));
+  }
+
+  return bySeparator;
 }
 
 module.exports = { startOnboarding, handleOnboardingMessage };
