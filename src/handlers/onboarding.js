@@ -3,55 +3,29 @@
 const db = require('../services/database');
 const whatsapp = require('../services/whatsapp');
 const claude = require('../services/claude');
-const stateManager = require('../conversation/stateManager');
 const logger = require('../utils/logger');
 
 const WELCOME_MESSAGE = `Namaskar! Main Ai Munim hoon — aapka dukaan assistant. 🙏
 Main stock, udhaar, aur bikri sab track karta hoon — voice note ya text dono se.
 
 Shuru karte hain! Aapke 5-10 sabse zyada bikne wale products ke naam batayein.
-Jaise: Maggi, Parle-G, Lays, Surf Excel — ek saath likh sakte ho.`;
+Jaise: Maggi, Parle-G, Lays, Surf Excel — ek saath bolo ya likho.`;
 
-const GREETINGS = ['hi', 'hello', 'hii', 'hey', 'helo', 'namaskar', 'namaste', 'haan', 'ok', 'okay', 'start', 'shuru'];
-
-/**
- * Send welcome message and start onboarding for a new user.
- */
 async function startOnboarding(user) {
   await whatsapp.sendText(user.whatsapp_number, WELCOME_MESSAGE);
   logger.info('Onboarding started', { userId: user.id });
 }
 
-/**
- * Handle incoming message during onboarding flow.
- * onboarding_step 1 = collecting products
- * onboarding_step 2 = collecting customers
- * onboarding_step 3 = complete
- */
 async function handleOnboardingMessage(user, transcript) {
   const step = user.onboarding_step;
+  if (step === 1) return await handleProductCollection(user, transcript);
+  if (step === 2) return await handleCustomerCollection(user, transcript);
 
-  if (step === 1) {
-    return await handleProductCollection(user, transcript);
-  } else if (step === 2) {
-    return await handleCustomerCollection(user, transcript);
-  }
-
-  // step 3 or unexpected — transition to idle
   await db.updateUser(user.id, { conversation_state: 'idle', onboarding_step: 3 });
   return { responseText: 'Sab set ho gaya! Bolo — kya kaam hai? 😊', wasSuccessful: true };
 }
 
 async function handleProductCollection(user, transcript) {
-  // Parse product names from the transcript (simple split on common separators)
-  // If it's just a greeting, re-send the welcome prompt
-  if (GREETINGS.includes(transcript.toLowerCase().trim())) {
-    return {
-      responseText: `Aapke sabse zyada bikne wale products ke naam batayein.\nJaise: Maggi, Parle-G, Lays, Surf Excel`,
-      wasSuccessful: false,
-    };
-  }
-
   const products = await claude.parseOnboardingList(transcript, 'products');
 
   if (!products.length) {
@@ -61,7 +35,6 @@ async function handleProductCollection(user, transcript) {
     };
   }
 
-  // Insert into inventory (qty 0) and store_memory
   for (const product of products) {
     await Promise.all([
       db.upsertInventoryItem(user.id, product, 0),
@@ -72,29 +45,19 @@ async function handleProductCollection(user, transcript) {
   await db.updateUser(user.id, { onboarding_step: 2 });
 
   return {
-    responseText: `Perfect, ${products.length} products note kar liye (${products.join(', ')}).\n\nInke koi khaas naam use karte ho? Jaise "wali chai" ya "GG" type? Nahi toh "nahi" bolein aur hum aage badhenge.`,
+    responseText: `Perfect, ${products.length} products note kar liye (${products.join(', ')}).\n\nAb jinke saath udhaar ka kaam hai unke naam batao. Nahi hai toh "nahi" bolo.`,
     wasSuccessful: true,
   };
 }
 
 async function handleCustomerCollection(user, transcript) {
-  const lower = transcript.toLowerCase().trim();
-
-  // If they say they have no customers or skip
-  if (SKIP_WORDS.includes(lower) || lower.startsWith('nahi') || lower.startsWith('nhi')) {
-    await db.updateUser(user.id, { onboarding_step: 3, conversation_state: 'idle' });
-    return {
-      responseText: 'Theek hai! Ab main ready hoon. Bolo — kya kaam hai? 😊',
-      wasSuccessful: true,
-    };
-  }
-
   const customers = await claude.parseOnboardingList(transcript, 'customers');
 
   if (!customers.length) {
+    // Claude returned empty — means it detected a skip/nahi/no
     await db.updateUser(user.id, { onboarding_step: 3, conversation_state: 'idle' });
     return {
-      responseText: 'Ho gaya! Ab main ready hoon. Bolo — kya kaam hai? 😊',
+      responseText: 'Theek hai! Ab main ready hoon. Bolo — kya kaam hai? 😊',
       wasSuccessful: true,
     };
   }
@@ -115,6 +78,5 @@ async function handleCustomerCollection(user, transcript) {
     wasSuccessful: true,
   };
 }
-
 
 module.exports = { startOnboarding, handleOnboardingMessage };

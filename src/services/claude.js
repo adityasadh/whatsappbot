@@ -222,8 +222,8 @@ async function generateSummaryResponse(summaryData) {
  */
 async function parseOnboardingList(transcript, listType = 'products') {
   const systemPrompt = listType === 'products'
-    ? `You are helping set up a kirana store in India. The owner just listed their products in Hindi/Hinglish via voice or text. Extract each product name as a separate item. Handle Indian FMCG brand names correctly — "Parle ji" or "Parle G" = "Parle-G", "Surf" or "Surf Excel" = "Surf Excel", "Maggi" = "Maggi", etc. People may say names without any separator — infer boundaries from your knowledge of Indian kirana products. Return ONLY a JSON array of strings, nothing else. Example: ["Maggi", "Parle-G", "Lays", "Surf Excel"]`
-    : `You are helping set up a kirana store in India. The owner just listed their regular customers in Hindi/Hinglish via voice or text. Extract each customer name as a separate item. These are Indian names. Return ONLY a JSON array of strings, nothing else. Example: ["Sharma ji", "Raju", "Bade Lala"]`;
+    ? `You are helping set up a kirana store in India. The owner just listed their products in Hindi/Hinglish via voice or text. Extract each product name as a separate item. Handle Indian FMCG brand names correctly — "Parle ji" or "Parle G" = "Parle-G", "Surf" = "Surf Excel", "Maggi" = "Maggi", etc. People may say names without any separator — infer boundaries from your knowledge of Indian kirana products. If the message is just a greeting (hi, hello, ok, haan) or refusal (nahi, no, skip, nhi), return []. Return ONLY a JSON array of strings, nothing else. Example: ["Maggi", "Parle-G", "Lays", "Surf Excel"]`
+    : `You are helping set up a kirana store in India. The owner just listed their regular udhaar customers in Hindi/Hinglish via voice or text. Extract each customer name as a separate item. These are Indian names. If the message is a refusal or negation (nahi, no, nhi, skip, nope, "koi nahi", "nahi hai", "abhi nahi") return []. Return ONLY a JSON array of strings, nothing else. Example: ["Sharma ji", "Raju", "Bade Lala"]`;
 
   try {
     const response = await client.messages.create({
