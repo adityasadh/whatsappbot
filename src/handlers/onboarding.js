@@ -5,11 +5,13 @@ const whatsapp = require('../services/whatsapp');
 const stateManager = require('../conversation/stateManager');
 const logger = require('../utils/logger');
 
-const WELCOME_MESSAGE = `Namaskar! Main aapka naya dukaan assistant hoon. 🙏
+const WELCOME_MESSAGE = `Namaskar! Main Ai Munim hoon — aapka dukaan assistant. 🙏
 Main stock, udhaar, aur bikri sab track karta hoon — voice note ya text dono se.
 
-Shuru karne se pehle, aapke 5-10 sabse zyada bikne wale products ke naam batayein.
-Ek ek karke bolo ya sab ek saath likh do.`;
+Shuru karte hain! Aapke 5-10 sabse zyada bikne wale products ke naam batayein.
+Jaise: Maggi, Parle-G, Lays, Surf Excel — ek saath likh sakte ho.`;
+
+const GREETINGS = ['hi', 'hello', 'hii', 'hey', 'helo', 'namaskar', 'namaste', 'haan', 'ok', 'okay', 'start', 'shuru'];
 
 /**
  * Send welcome message and start onboarding for a new user.
@@ -41,6 +43,14 @@ async function handleOnboardingMessage(user, transcript) {
 
 async function handleProductCollection(user, transcript) {
   // Parse product names from the transcript (simple split on common separators)
+  // If it's just a greeting, re-send the welcome prompt
+  if (GREETINGS.includes(transcript.toLowerCase().trim())) {
+    return {
+      responseText: `Aapke sabse zyada bikne wale products ke naam batayein.\nJaise: Maggi, Parle-G, Lays, Surf Excel`,
+      wasSuccessful: false,
+    };
+  }
+
   const products = extractItemNames(transcript);
 
   if (!products.length) {
