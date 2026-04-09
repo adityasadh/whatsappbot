@@ -215,9 +215,37 @@ async function generateSummaryResponse(summaryData) {
   }
 }
 
+/**
+ * Parse a list of product names or customer names from a free-form onboarding transcript.
+ * Handles voice transcripts without separators, multi-word Indian brand names, etc.
+ * Returns an array of strings.
+ */
+async function parseOnboardingList(transcript, listType = 'products') {
+  const systemPrompt = listType === 'products'
+    ? `You are helping set up a kirana store in India. The owner just listed their products in Hindi/Hinglish via voice or text. Extract each product name as a separate item. Handle Indian FMCG brand names correctly — "Parle ji" or "Parle G" = "Parle-G", "Surf" or "Surf Excel" = "Surf Excel", "Maggi" = "Maggi", etc. People may say names without any separator — infer boundaries from your knowledge of Indian kirana products. Return ONLY a JSON array of strings, nothing else. Example: ["Maggi", "Parle-G", "Lays", "Surf Excel"]`
+    : `You are helping set up a kirana store in India. The owner just listed their regular customers in Hindi/Hinglish via voice or text. Extract each customer name as a separate item. These are Indian names. Return ONLY a JSON array of strings, nothing else. Example: ["Sharma ji", "Raju", "Bade Lala"]`;
+
+  try {
+    const response = await client.messages.create({
+      model: MODEL_HAIKU,
+      max_tokens: 256,
+      system: systemPrompt,
+      messages: [{ role: 'user', content: transcript }],
+    });
+    const text = response.content[0]?.text?.trim();
+    const clean = text.replace(/^```json?\n?/, '').replace(/\n?```$/, '').trim();
+    const parsed = JSON.parse(clean);
+    return Array.isArray(parsed) ? parsed.filter(s => s && s.length > 0) : [];
+  } catch (err) {
+    logger.error('parseOnboardingList failed', { error: err.message });
+    return [];
+  }
+}
+
 module.exports = {
   parseIntent,
   generateResponse,
   generateSummaryResponse,
+  parseOnboardingList,
   CONFIDENCE_THRESHOLDS,
 };

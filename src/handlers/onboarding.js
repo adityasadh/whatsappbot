@@ -2,6 +2,7 @@
 
 const db = require('../services/database');
 const whatsapp = require('../services/whatsapp');
+const claude = require('../services/claude');
 const stateManager = require('../conversation/stateManager');
 const logger = require('../utils/logger');
 
@@ -51,7 +52,7 @@ async function handleProductCollection(user, transcript) {
     };
   }
 
-  const products = extractItemNames(transcript);
+  const products = await claude.parseOnboardingList(transcript, 'products');
 
   if (!products.length) {
     return {
@@ -88,7 +89,7 @@ async function handleCustomerCollection(user, transcript) {
     };
   }
 
-  const customers = extractItemNames(transcript);
+  const customers = await claude.parseOnboardingList(transcript, 'customers');
 
   if (!customers.length) {
     await db.updateUser(user.id, { onboarding_step: 3, conversation_state: 'idle' });
@@ -115,30 +116,5 @@ async function handleCustomerCollection(user, transcript) {
   };
 }
 
-const SKIP_WORDS = ['nahi', 'nhi', 'no', 'skip', 'nope', 'mat', 'baad', 'baad mein'];
-
-/**
- * Extract individual item/name tokens from a free-form transcript.
- * Splits on commas, "aur", newlines, spaces (for voice transcripts), and filters noise.
- */
-function extractItemNames(text) {
-  // First try comma/aur splits — preferred for typed input
-  const bySeparator = text
-    .split(/,|\baur\b|\band\b|\n|;/)
-    .map(s => s.trim())
-    .filter(s => s.length > 1 && s.length < 60 && !SKIP_WORDS.includes(s.toLowerCase()));
-
-  if (bySeparator.length > 1) return bySeparator;
-
-  // Fallback: split on spaces for voice transcripts like "Maggi Parle-G Lays"
-  // Only use if no separators found and multiple words present
-  const words = text.trim().split(/\s+/);
-  if (words.length > 1) {
-    // Treat each word as a separate product — common in voice onboarding
-    return words.filter(w => w.length > 1 && w.length < 40 && !SKIP_WORDS.includes(w.toLowerCase()));
-  }
-
-  return bySeparator;
-}
 
 module.exports = { startOnboarding, handleOnboardingMessage };
